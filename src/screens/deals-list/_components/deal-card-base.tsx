@@ -63,7 +63,9 @@ export function DealCardBase({
         >
           {deal.title}
         </Text>
-        <Text className="text-[13px] text-[#E7E1DC]">{subtitle}</Text>
+        <Text className="text-[13px] text-[#E7E1DC]" numberOfLines={1}>
+          {subtitle}
+        </Text>
         <View className="flex-row items-center gap-2">
           <Text className="font-serif-bold text-[18px] text-white">
             ₦{formatCurrency(deal.dealPrice)}

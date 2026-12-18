@@ -11,12 +11,14 @@ import type { z } from 'zod';
 
 import { Button } from '@/components/button';
 import { ControlledDateTimeField } from '@/components/controlled-date-time-field';
+import { ControlledSelectField } from '@/components/controlled-select-field';
 import { ControlledTextInput } from '@/components/controlled-text-input';
 import { ScreenHeader } from '@/components/screen-header';
 import { useHideTabBar } from '@/hooks/common/use-hide-tab-bar';
 import { useCustomerProfile } from '@/hooks/services/customer';
 import { useCreateOffer } from '@/hooks/services/offers';
 import { useUploadImage } from '@/hooks/services/uploads';
+import { SUPPORTED_CITIES } from '@/lib/constants';
 import { firstFormError, getErrorMessage } from '@/lib/utils';
 import { showToast } from '@/store/toast';
 import {
@@ -59,7 +61,11 @@ export function OfferNewScreen() {
   // Prefill the city from the customer's profile once it loads. Keyed on the
   // customer id so it doesn't clobber a city the user has since edited.
   const customerId = customer?.id;
-  const customerCity = customer?.city ?? '';
+  const customerCity = SUPPORTED_CITIES.includes(
+    customer?.city as (typeof SUPPORTED_CITIES)[number],
+  )
+    ? customer?.city ?? ''
+    : '';
   useEffect(() => {
     if (customerId) setValue('city', customerCity);
   }, [customerId, customerCity, setValue]);
@@ -205,19 +211,18 @@ export function OfferNewScreen() {
               </View>
             </FieldCard>
 
-            <FieldCard label="City">
-              <View className="flex-row items-center gap-2">
-                <Ionicons name="location-outline" size={16} color="#817F80" />
-                <ControlledTextInput
-                  control={control}
-                  name="city"
-                  placeholder="Select your city"
-                  placeholderTextColor="#A8A39B"
-                  className="flex-1 text-[15px] text-[#26242A]"
-                  style={{ outlineWidth: 0 }}
-                />
-              </View>
-            </FieldCard>
+            <View className="mt-3">
+              <ControlledSelectField
+                control={control}
+                name="city"
+                label="City"
+                placeholder="Select your city"
+                options={SUPPORTED_CITIES.map((city) => ({
+                  value: city,
+                  label: city,
+                }))}
+              />
+            </View>
 
             <View className="mt-4 flex-row gap-3 rounded-[16px] bg-[#4B2E4614] p-4">
               <View className="mt-0.5 h-4 w-4 items-center justify-center rounded-full bg-[#4B2E46]">

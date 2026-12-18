@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, Text, View } from 'react-native';
+import { useCustomerProfile } from '@/hooks/services/customer';
+import { FlatList, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -11,6 +12,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { ScreenHeader } from '@/components/screen-header';
 import { ListSkeleton } from '@/components/skeleton';
+import { SUPPORTED_CITIES } from '@/lib/constants';
 import { useActiveDeals } from '@/hooks/services/deals';
 import { formatTradeTypeLabel, getErrorMessage } from '@/lib/utils';
 
@@ -34,6 +36,10 @@ export function CustomerDealsFeed({
 }) {
   const router = useRouter();
   const {
+    data: customerProfile,
+    isLoading: isLoadingCustomerProfile,
+  } = useCustomerProfile();
+  const {
     data: deals,
     isLoading,
     isError,
@@ -46,8 +52,18 @@ export function CustomerDealsFeed({
   const [selectedCategory, setSelectedCategory] = useState<string | null>(
     null,
   );
+  const [selectedCity, setSelectedCity] = useState<string | null | undefined>(
+    undefined,
+  );
   const [selectedPriceBucket, setSelectedPriceBucket] =
     useState<PriceBucket | null>(null);
+
+  const defaultCity = SUPPORTED_CITIES.includes(
+    customerProfile?.city as (typeof SUPPORTED_CITIES)[number],
+  )
+    ? customerProfile?.city ?? null
+    : null;
+  const activeCity = selectedCity === undefined ? defaultCity : selectedCity;
 
   const categoryOptions = useMemo(() => {
     const options = new Set<string>();
@@ -59,6 +75,13 @@ export function CustomerDealsFeed({
 
   const filteredDeals = useMemo(() => {
     return (deals ?? []).filter((deal) => {
+      if (
+        activeCity &&
+        deal.provider?.city?.split(',').pop()?.trim().toLowerCase() !==
+          activeCity.trim().toLowerCase()
+      ) {
+        return false;
+      }
       if (selectedCategory && deal.provider?.tradeType !== selectedCategory) {
         return false;
       }
@@ -71,9 +94,10 @@ export function CustomerDealsFeed({
       }
       return true;
     });
-  }, [deals, selectedCategory, selectedPriceBucket]);
+  }, [activeCity, deals, selectedCategory, selectedPriceBucket]);
 
-  const hasActiveFilter = !!selectedCategory || !!selectedPriceBucket;
+  const hasActiveFilter =
+    !!selectedCategory || !!selectedPriceBucket || activeCity !== defaultCity;
 
   return (
     <View className="flex-1 bg-white">
@@ -102,8 +126,30 @@ export function CustomerDealsFeed({
           />
           <DealsOffersTabs active="deals" />
 
+          <Pressable
+            onPress={() => setFilterModalVisible(true)}
+            className="mt-3 flex-row items-center gap-1.5 self-start"
+          >
+            <Ionicons name="location-outline" size={15} color="#4B2E46" />
+            <Text className="text-[13px] font-bold text-[#4B2E46]">
+              {activeCity ?? 'All cities'}
+            </Text>
+            <Ionicons name="chevron-down" size={14} color="#4B2E46" />
+          </Pressable>
+
           {hasActiveFilter ? (
             <View className="mt-3 flex-row flex-wrap items-center gap-2">
+              {activeCity !== defaultCity ? (
+                <Pressable
+                  onPress={() => setSelectedCity(undefined)}
+                  className="flex-row items-center gap-1.5 rounded-full border border-[#4B2E46] bg-[#4B2E4620] px-3 py-1.5"
+                >
+                  <Text className="text-[12px] font-bold text-[#4B2E46]">
+                    {activeCity ?? 'All cities'}
+                  </Text>
+                  <Ionicons name="close" size={13} color="#4B2E46" />
+                </Pressable>
+              ) : null}
               {selectedCategory ? (
                 <Pressable
                   onPress={() => setSelectedCategory(null)}
@@ -130,7 +176,7 @@ export function CustomerDealsFeed({
           ) : null}
 
           <View className="mt-4 flex-1">
-            {isLoading ? (
+            {isLoading || isLoadingCustomerProfile ? (
               <ListSkeleton />
             ) : isError ? (
               <ErrorState message={getErrorMessage(error)} onRetry={refetch} />
@@ -147,14 +193,16 @@ export function CustomerDealsFeed({
                     message={
                       hasActiveFilter
                         ? 'No deals match these filters.'
-                        : 'No active deals right now. Check back soon.'
+                        : activeCity
+                          ? `No active deals in ${activeCity}. Check other cities or come back soon.`
+                          : 'No active deals right now. Check back soon.'
                     }
                   />
                 }
                 renderItem={({ item }) => (
                   <DealCardBase
                     deal={item}
-                    subtitle={`by ${item.provider?.fullName ?? 'Provider'}`}
+                    subtitle={`by ${item.provider?.fullName ?? 'Provider'} · ${item.provider?.city ?? 'City not listed'}`}
                     onPress={() =>
                       router.push({
                         pathname: '/deals/[id]',
@@ -186,56 +234,80 @@ export function CustomerDealsFeed({
             onPress={() => setFilterModalVisible(false)}
           >
             <Pressable
-              className="rounded-t-3xl bg-white px-6 pb-10 pt-5"
+              className="max-h-[90%] rounded-t-3xl bg-white px-6 pb-10 pt-5"
               onPress={(event) => event.stopPropagation()}
             >
               <Text className="mb-4 text-center text-base font-bold text-[#26242A]">
                 Filter deals
               </Text>
 
-              <Text className="mb-2 text-[13px] font-bold text-[#817F80]">
-                Category
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {categoryOptions.length === 0 ? (
-                  <Text className="text-[13px] text-[#817F80]">
-                    No categories available yet.
-                  </Text>
-                ) : (
-                  categoryOptions.map((tradeType) => (
+              <ScrollView
+                className="shrink"
+                showsVerticalScrollIndicator={false}
+              >
+                <Text className="mb-2 text-[13px] font-bold text-[#817F80]">
+                  City
+                </Text>
+                <View className="mb-4 flex-row flex-wrap gap-2">
+                  <Chip
+                    label="All cities"
+                    selected={!activeCity}
+                    onPress={() => setSelectedCity(null)}
+                  />
+                  {SUPPORTED_CITIES.map((city) => (
                     <Chip
-                      key={tradeType}
-                      label={formatTradeTypeLabel(tradeType)}
-                      selected={selectedCategory === tradeType}
+                      key={city}
+                      label={city}
+                      selected={activeCity === city}
+                      onPress={() => setSelectedCity(city)}
+                    />
+                  ))}
+                </View>
+
+                <Text className="mb-2 text-[13px] font-bold text-[#817F80]">
+                  Category
+                </Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {categoryOptions.length === 0 ? (
+                    <Text className="text-[13px] text-[#817F80]">
+                      No categories available yet.
+                    </Text>
+                  ) : (
+                    categoryOptions.map((tradeType) => (
+                      <Chip
+                        key={tradeType}
+                        label={formatTradeTypeLabel(tradeType)}
+                        selected={selectedCategory === tradeType}
+                        onPress={() =>
+                          setSelectedCategory(
+                            selectedCategory === tradeType ? null : tradeType,
+                          )
+                        }
+                      />
+                    ))
+                  )}
+                </View>
+
+                <Text className="mb-2 mt-5 text-[13px] font-bold text-[#817F80]">
+                  Price
+                </Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {PRICE_BUCKETS.map((bucket) => (
+                    <Chip
+                      key={bucket.label}
+                      label={bucket.label}
+                      selected={selectedPriceBucket?.label === bucket.label}
                       onPress={() =>
-                        setSelectedCategory(
-                          selectedCategory === tradeType ? null : tradeType,
+                        setSelectedPriceBucket(
+                          selectedPriceBucket?.label === bucket.label
+                            ? null
+                            : bucket,
                         )
                       }
                     />
-                  ))
-                )}
-              </View>
-
-              <Text className="mb-2 mt-5 text-[13px] font-bold text-[#817F80]">
-                Price
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {PRICE_BUCKETS.map((bucket) => (
-                  <Chip
-                    key={bucket.label}
-                    label={bucket.label}
-                    selected={selectedPriceBucket?.label === bucket.label}
-                    onPress={() =>
-                      setSelectedPriceBucket(
-                        selectedPriceBucket?.label === bucket.label
-                          ? null
-                          : bucket,
-                      )
-                    }
-                  />
-                ))}
-              </View>
+                  ))}
+                </View>
+              </ScrollView>
 
               <View className="mt-6">
                 <Button

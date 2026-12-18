@@ -81,9 +81,17 @@ export function ProviderOffersFeed({
     );
     const sorted = [...filtered];
     if (sortOption === 'highest') {
-      sorted.sort((a, b) => Number(b.budget ?? 0) - Number(a.budget ?? 0));
+      sorted.sort((a, b) => {
+        if (a.budget === null) return b.budget === null ? 0 : 1;
+        if (b.budget === null) return -1;
+        return Number(b.budget) - Number(a.budget);
+      });
     } else if (sortOption === 'lowest') {
-      sorted.sort((a, b) => Number(a.budget ?? 0) - Number(b.budget ?? 0));
+      sorted.sort((a, b) => {
+        if (a.budget === null) return b.budget === null ? 0 : 1;
+        if (b.budget === null) return -1;
+        return Number(a.budget) - Number(b.budget);
+      });
     } else {
       sorted.sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -237,9 +245,18 @@ export function ProviderOffersFeed({
                         </Text>
                       </View>
                       <Text className="text-[13px] text-[#817F80]">
-                        {budgetLabel(item)} ·{' '}
-                        {formatDateTimeLabel(item.preferredFrom)}
+                        {budgetLabel(item)}
                       </Text>
+                      <View className="flex-row items-center gap-1">
+                        <Ionicons
+                          name="calendar-outline"
+                          size={13}
+                          color="#817F80"
+                        />
+                        <Text className="text-[13px] text-[#817F80]">
+                          {formatDateTimeLabel(item.preferredFrom)}
+                        </Text>
+                      </View>
 
                       <View className="mt-1 flex-row items-center gap-1">
                         <Ionicons

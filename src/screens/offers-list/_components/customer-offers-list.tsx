@@ -165,7 +165,7 @@ export function CustomerOffersList({
             )}
           </View>
 
-          <View className="mb-24 mt-3">
+          <View className="mb-28 mt-3">
             <Button
               label="Post offer"
               onPress={() => router.push('/deals/offers/new')}

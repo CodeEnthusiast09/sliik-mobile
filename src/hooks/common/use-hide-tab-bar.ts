@@ -13,9 +13,14 @@ export function useHideTabBar() {
 
   useFocusEffect(
     useCallback(() => {
-      navigation.getParent()?.setOptions({ tabBarStyle: { display: 'none' } });
+      let tabNavigation = navigation.getParent();
+      while (tabNavigation && tabNavigation.getState().type !== 'tab') {
+        tabNavigation = tabNavigation.getParent();
+      }
+
+      tabNavigation?.setOptions({ tabBarStyle: { display: 'none' } });
       return () => {
-        navigation.getParent()?.setOptions({ tabBarStyle: TAB_BAR_STYLE });
+        tabNavigation?.setOptions({ tabBarStyle: TAB_BAR_STYLE });
       };
     }, [navigation]),
   );
