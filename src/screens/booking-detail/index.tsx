@@ -3,7 +3,15 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
@@ -81,6 +89,24 @@ export function BookingDetailScreen() {
 
   function onMutationError(error: unknown) {
     showToast(getErrorMessage(error), 'error');
+  }
+
+  function handleCancelBooking() {
+    if (!booking) return;
+
+    const cancel = () =>
+      cancelMutation.mutate(booking.id, { onError: onMutationError });
+    const message = 'This booking will be cancelled. This cannot be undone.';
+
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Cancel booking? ${message}`)) cancel();
+      return;
+    }
+
+    Alert.alert('Cancel booking?', message, [
+      { text: 'Keep booking', style: 'cancel' },
+      { text: 'Cancel booking', style: 'destructive', onPress: cancel },
+    ]);
   }
 
   async function handlePayNow() {
@@ -504,11 +530,7 @@ export function BookingDetailScreen() {
                   <Button
                     variant="social"
                     label={cancelMutation.isPending ? 'Cancelling…' : 'Cancel'}
-                    onPress={() =>
-                      cancelMutation.mutate(booking.id, {
-                        onError: onMutationError,
-                      })
-                    }
+                    onPress={handleCancelBooking}
                     disabled={
                       completeMutation.isPending || cancelMutation.isPending
                     }
@@ -525,11 +547,7 @@ export function BookingDetailScreen() {
                   label={
                     cancelMutation.isPending ? 'Cancelling…' : 'Cancel booking'
                   }
-                  onPress={() =>
-                    cancelMutation.mutate(booking.id, {
-                      onError: onMutationError,
-                    })
-                  }
+                  onPress={handleCancelBooking}
                   disabled={cancelMutation.isPending}
                 />
               </View>

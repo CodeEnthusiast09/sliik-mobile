@@ -38,6 +38,28 @@ function matchesFilter(booking: Booking, filter: FilterValue) {
   return booking.status === filter;
 }
 
+function compareByScheduledAt(a: Booking, b: Booking) {
+  const now = Date.now();
+  const aTime = new Date(a.scheduledAt).getTime();
+  const bTime = new Date(b.scheduledAt).getTime();
+  const aIsUpcoming = aTime >= now;
+  const bIsUpcoming = bTime >= now;
+
+  if (aIsUpcoming !== bIsUpcoming) return aIsUpcoming ? -1 : 1;
+  return aIsUpcoming ? aTime - bTime : bTime - aTime;
+}
+
+function getEmptyBookingsMessage(filter: FilterValue) {
+  switch (filter) {
+    case 'all':
+      return 'No bookings yet.';
+    case 'cancelled':
+      return 'No cancelled or declined bookings.';
+    default:
+      return `No ${filter} bookings.`;
+  }
+}
+
 export function BookingsListScreen() {
   const router = useRouter();
   const role = useAuthStore((state) => state.role);
@@ -55,9 +77,9 @@ export function BookingsListScreen() {
   const notificationsHref =
     role === 'provider' ? '/profile/notifications' : '/home/notifications';
 
-  const filteredBookings = bookings?.filter((booking) =>
-    matchesFilter(booking, filter),
-  );
+  const filteredBookings = bookings
+    ?.filter((booking) => matchesFilter(booking, filter))
+    .sort(compareByScheduledAt);
 
   return (
     <View className="flex-1 bg-white">
@@ -95,7 +117,9 @@ export function BookingsListScreen() {
               contentContainerClassName="grow gap-3 pt-4 pb-32"
               refreshing={isRefetching}
               onRefresh={refetch}
-              ListEmptyComponent={<EmptyState message="No bookings yet." />}
+              ListEmptyComponent={
+                <EmptyState message={getEmptyBookingsMessage(filter)} />
+              }
               ListFooterComponent={
                 filteredBookings?.length ? (
                   <Text className="mt-2 text-center text-[12px] text-[#A8A39B]">
@@ -115,7 +139,7 @@ export function BookingsListScreen() {
                     }
                     className="flex-row gap-3 rounded-[20px] border border-[#ECE7E0] bg-white p-3"
                   >
-                    <View className="w-20 min-h-[104px] self-stretch overflow-hidden rounded-2xl bg-[#E7E1D9]">
+                    <View className="h-[104px] w-20 shrink-0 overflow-hidden rounded-2xl bg-[#E7E1D9]">
                       {party?.avatarUrl ? (
                         <Image
                           source={{ uri: party.avatarUrl }}

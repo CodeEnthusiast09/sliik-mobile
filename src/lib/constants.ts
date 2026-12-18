@@ -100,7 +100,7 @@ export const MaxContentWidth = 800;
 export const TAB_BAR_STYLE = {
   position: 'absolute' as const,
   marginHorizontal: 24,
-  bottom: 36,
+  bottom: 28,
   height: 60,
   borderRadius: 28,
   backgroundColor: '#FFFFFF',
